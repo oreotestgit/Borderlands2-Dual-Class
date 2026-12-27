@@ -32,6 +32,11 @@ SKILLS = {
     "wilhelm": "GD_Enforcer_Skills.Dreadnought.TerminationProtocols",
 }
 
+RULES = {
+    "krieg": "GD_Lilac_Psycho_Streaming.Character.PsychoInjuredDefinitionOverride",
+    "wilhelm": "GD_Enforcer_Streaming.Character.EnforcerInjuredDefinitionOverride",
+}
+
 _who = [""]                      # whose rules the played class has now
 _class: list[Any] = [None]       # weak: the played class they were put in
 _script: list[Any] = [0, None]   # the pawn that has the other body's script, and that script (weak)
@@ -61,10 +66,11 @@ def _rules(pc: Any, hunter: str) -> None:
         return
     theirs = actions.class_of(hunter)
     visuals.body(hunter)   # its package is loaded with it
+    # The class only names its rules until somebody has been down as that hunter: then the game puts them in and clears the name.
     path = ".".join(n for n in map(str, theirs.InjuredDefOverridePath.PathComponentNames) if n != "None")
-    rules = engine.find("InjuredDefinition", path)
+    rules = theirs.CharacterInjuredDefinitionOverride or (path and engine.find("InjuredDefinition", path)) or engine.find("InjuredDefinition", RULES[hunter])
     if rules is None:
-        engine.error(f"downed: {path} not found")
+        engine.error(f"downed: no rules found for {hunter}")
         return
     rules.ObjectFlags |= KEEP
     pc.PlayerClass.CharacterInjuredDefinitionOverride = rules
@@ -192,6 +198,7 @@ def _changed() -> None:
         actions.controls(pc, _who[0])
         if not visuals.held():
             _arms(pc)
+        engine.drop_shield(pawn)
     else:
         actions.controls(pc, actions.current(pc) or tree.hunter_of(pc).key)
         visuals.hold(pc, "")

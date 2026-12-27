@@ -1,6 +1,6 @@
 [project]
 name = "Dual Class"
-version = "1.0.1"
+version = "1.0.2"
 description = "Pick a second Vault Hunter, like Wonderlands' second class: their three skill trees next to yours, both trees' skills work together, and you choose whose action skill you use. Removing the mod gives every point back."
 authors = [{ name = "Oreo" }]
 

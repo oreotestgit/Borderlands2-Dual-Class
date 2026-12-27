@@ -57,6 +57,13 @@ def same(a: Any, b: Any) -> bool:
     return a is not None and b is not None and a._get_address() == b._get_address()
 
 
+def drop_shield(pawn: Any) -> None:
+    """Athena's Aspis (The Pre-Sequel) comes off at the end of its own animation. Other arms cut that short, and it would stay up."""
+    if any(is_a(a.Component, "SkeletalMeshComponent") and a.Component.SkeletalMesh is not None
+           and a.Component.SkeletalMesh.Name == "Skel_AthenaShield" for a in pawn.Mesh.Attachments):
+        cls("GladiatorActionSkill").ClassDefaultObject.StaticDetachShield(pawn)
+
+
 def find(kind: str, path: str) -> Any:
     try:
         return unrealsdk.find_object(kind, path)

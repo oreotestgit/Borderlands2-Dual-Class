@@ -41,11 +41,11 @@ respecced: list[Any] = []   # called after a respec at a station that lets the c
 
 _data: dict[str, dict[str, Any]] = {}
 _loaded = [False]
-_active = [""]              # guid of the character the second class is on right now
+_active = [""]              # key of the character the second class is on right now
 _look = [0.0]               # when to look again
 _busy = [False]             # our own calls: don't react to them
-_waiting = [""]             # guid of the character that was seen without the unlock
-_paid = [""]                # guid of the character that bought a respec and may change its class
+_waiting = [""]             # key of the character that was seen without the unlock
+_paid = [""]                # key of the character that bought a respec and may change its class
 _buying = [False]
 
 
@@ -87,9 +87,23 @@ def _guid(pc: Any) -> str:
     return _whose[0][1]
 
 
+def _key(pc: Any) -> str:
+    """Which build is this character's. Saves people download or copy can share one id (a whole set of level 80s does), so
+    the hunter counts too: each of them has its own second class."""
+    guid, own = _guid(pc), tree.hunter_of(pc)
+    if not guid or own is None:
+        return guid
+    _load()
+    key = f"{guid}:{own.key}"
+    old = _data.get(guid)
+    if old is not None and key not in _data and old.get("class") != own.key:   # written before 1.0.2: the first one gets it
+        _data[key] = _data.pop(guid)
+    return key
+
+
 def entry(pc: Any) -> dict[str, Any]:
     _load()
-    return _data.get(_guid(pc), {})
+    return _data.get(_key(pc), {})
 
 
 def is_on() -> bool:
@@ -122,7 +136,7 @@ _open: list[Any] = [None]   # the character, playthrough and options the unlock 
 
 def locked(pc: Any) -> str:
     """Why this character has no second class yet ("" = it can have one)."""
-    key = (_guid(pc), int(pc.GetCurrentPlaythrough()), unlock[0], unlock_level[0], each_playthrough[0])
+    key = (_key(pc), int(pc.GetCurrentPlaythrough()), unlock[0], unlock_level[0], each_playthrough[0])
     if key == _open[0]:
         return ""
     reason = _locked(pc)
@@ -160,7 +174,7 @@ def fixed(pc: Any) -> str:
     """Why the class can't be changed now ("" = it can)."""
     if stuck(pc):
         return "You're locked in with your second class until you beat the story."
-    if at_station[0] and entry(pc).get("class") and _paid[0] != _guid(pc):
+    if at_station[0] and entry(pc).get("class") and _paid[0] != _key(pc):
         return "To change your second class, respec at a Quick-Change station."
     return ""
 
@@ -215,7 +229,7 @@ def _put_on(pc: Any, e: dict[str, Any]) -> None:
             wanted, price = {}, 0
         tree.apply(pc, h, wanted)
         _points(pc, extra - price)
-        _active[0] = _guid(pc)
+        _active[0] = _key(pc)
         for part, args in ((visuals, (h.key,)), (links, (own.action, h.action)), (downed, ())):
             try:
                 part.enable(*args)
@@ -281,11 +295,11 @@ def choose(pc: Any, key: str) -> str:
         return "Not while your action skill is running or you're down."
     if key != e.get("class", ""):
         take_off(pc)
-        _data[_guid(pc)] = {"class": key, "skills": {}, "use": e.get("use", "own") if key else "own", "told": True,
+        _data[_key(pc)] = {"class": key, "skills": {}, "use": e.get("use", "own") if key else "own", "told": True,
                             "debt": entry(pc).get("debt", 0)}
         _paid[0] = ""
         if key:
-            _put_on(pc, _data[_guid(pc)])
+            _put_on(pc, _data[_key(pc)])
         _store()
     _tell()
     return ""
@@ -377,7 +391,7 @@ def _on_reset(obj: Any, _args: Any, _ret: Any, _func: Any) -> None:
     if is_on() and not _busy[0] and obj == engine.pc():
         engine.later(0.0, _sync)
         if _buying[0] and at_station[0] and not stuck(obj):
-            _paid[0] = _guid(obj)
+            _paid[0] = _key(obj)
             for fn in respecced:
                 engine.later(0.5, fn, playing=True)   # once the station is closed
 
@@ -451,7 +465,7 @@ def _check() -> None:
         return
     if why_not(pc):
         if locked_now(pc):
-            _waiting[0] = _guid(pc)
+            _waiting[0] = _key(pc)
         return
     e = entry(pc)
     if e.get("class") and not actions.running(pc) and not pc.Pawn.IsInjured():
@@ -459,10 +473,10 @@ def _check() -> None:
         _put_on(pc, e)
         _tell()
     elif not e.get("told"):
-        _data[_guid(pc)] = {"class": "", "skills": {}, "use": "own", "told": True}
+        _data[_key(pc)] = {"class": "", "skills": {}, "use": "own", "told": True}
         _store()
         for fn in told:
-            fn(_waiting[0] == _guid(pc))
+            fn(_waiting[0] == _key(pc))
 
 
 def locked_now(pc: Any) -> bool:
